@@ -30,3 +30,4 @@ data/
 generated_index/
 eval/.results.json
 .pytest_cache/
+PORTFOLIO_HANDOFF.md
