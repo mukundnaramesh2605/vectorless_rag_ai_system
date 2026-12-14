@@ -13,7 +13,7 @@ from utils import (
 INDEX_DIR = "generated_index"
 
 # Bump this when section extraction or the metadata prompt changes
-INDEX_VERSION = 3
+INDEX_VERSION = 4
 
 
 # One index per PDF content and model, so a renamed file reuses its index
@@ -26,6 +26,15 @@ def index_path(pdf_path):
         digest.update(f.read())
 
     return os.path.join(INDEX_DIR, digest.hexdigest()[:16] + ".json")
+
+
+# A cached file, or None if it is missing or damaged
+def read_cache(path):
+
+    try:
+        return load_json(path)
+    except (FileNotFoundError, ValueError):
+        return None
 
 
 # Generate metadata
@@ -53,15 +62,17 @@ def build_index(pdf_path):
     cache = index_path(pdf_path)
 
     # CACHE SYSTEM
-    if os.path.exists(cache):
+    cached = read_cache(cache)
 
-        return load_json(cache)
+    if cached:
+
+        return cached
 
     sections = extract_sections(load_pdf(pdf_path))
 
     # Finished sections are saved as we go, so a rate limit does not lose them
     partial = cache + ".partial"
-    document_tree = load_json(partial) if os.path.exists(partial) else []
+    document_tree = read_cache(partial) or []
 
     for idx, section in enumerate(sections):
 

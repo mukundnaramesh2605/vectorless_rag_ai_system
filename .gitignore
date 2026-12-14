@@ -28,3 +28,5 @@ __pycache__/
 .env
 data/
 generated_index/
+eval/.results.json
+.pytest_cache/

@@ -9,11 +9,16 @@ TOP_K = 2
 # "**Node ID:** 3", and never confuses node 1 with node 10.
 def parse_node_ids(reasoning, valid_ids):
 
-    found = re.findall(r"Node\s*ID\W*?(\d+)", reasoning, flags=re.IGNORECASE)
+    # Also reads lists such as "Node IDs: 3, 5"
+    found = re.findall(
+        r"Node\s*IDs?\W*?(\d+(?:\s*(?:,|and|&)\s*\d+)*)",
+        reasoning,
+        flags=re.IGNORECASE
+    )
 
     ids = []
 
-    for value in map(int, found):
+    for value in map(int, re.findall(r"\d+", " ".join(found))):
 
         if value in valid_ids and value not in ids:
             ids.append(value)

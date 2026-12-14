@@ -2,6 +2,7 @@ import json
 import os
 import re
 import tempfile
+import textwrap
 
 from pypdf import PdfReader
 
@@ -99,11 +100,12 @@ def match_bookmarks(pages, lines):
 # Extract sections. A section continues across pages until the next heading.
 def extract_sections(pages):
 
+    # Very long lines are wrapped so that no section exceeds the size limit
     lines = [
-        (page["page"], line.strip())
+        (page["page"], piece)
         for page in pages
         for line in page["text"].split("\n")
-        if line.strip()
+        for piece in textwrap.wrap(line.strip(), MAX_SECTION_CHARS - 1)
     ]
 
     if not lines:
@@ -127,7 +129,7 @@ def extract_sections(pages):
         # Without headings, fall back to one section per page
         new_page = not has_headings and current and page != current["page"]
 
-        too_long = current and len(current["content"]) + len(line) > MAX_SECTION_CHARS
+        too_long = current and len(current["content"]) + len(line) >= MAX_SECTION_CHARS
 
         if current is None or is_heading or new_page or too_long:
 
