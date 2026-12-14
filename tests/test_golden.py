@@ -5,6 +5,8 @@ spending quota twice. Changing the model or the pipeline code discards them.
 """
 import hashlib
 import json
+import re
+import unicodedata
 from pathlib import Path
 
 import openai
@@ -46,6 +48,12 @@ def run(case):
     return saved[key]
 
 
+# Models often write special hyphens and spaces that look like ordinary ones
+def plain(text):
+    text = unicodedata.normalize("NFKC", text)
+    return re.sub(r"[\u2010-\u2015\u2212]", "-", text).lower()
+
+
 def matches(title, wanted):
     title = title.removesuffix(" (continued)")
     return title == wanted or (wanted.startswith("Appendix") and title.startswith(wanted))
@@ -63,7 +71,7 @@ def test_retrieval(case):
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
 def test_answer(case):
-    answer = run(case)["answer"].lower()
+    answer = plain(run(case)["answer"])
 
     if case["refuse"]:
         assert "could not find this in the document" in answer, answer
