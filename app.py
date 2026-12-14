@@ -1,3 +1,4 @@
+import hashlib
 import os
 
 import streamlit as st
@@ -32,21 +33,27 @@ query = st.text_input(
 # Run Button
 if st.button("Run Vectorless RAG"):
 
-    if uploaded_file is not None and query != "":
+    if uploaded_file is not None and query.strip() != "":
 
-        # Save uploaded PDF
+        # Save uploaded PDF, named by content so uploads never overwrite each other
         os.makedirs("data", exist_ok=True)
-        pdf_path = f"data/{uploaded_file.name}"
+        data = uploaded_file.getvalue()
+        pdf_path = f"data/{hashlib.sha256(data).hexdigest()[:16]}.pdf"
 
         with open(pdf_path, "wb") as f:
-            f.write(uploaded_file.getbuffer())
+            f.write(data)
 
-        with st.spinner("Running Vectorless Retrieval..."):
+        try:
+            with st.spinner("Running Vectorless Retrieval..."):
 
-            result = run_vectorless_rag(
-                pdf_path,
-                query
-            )
+                result = run_vectorless_rag(
+                    pdf_path,
+                    query.strip()
+                )
+
+        except Exception as error:
+            st.error(f"{type(error).__name__}: {error}")
+            st.stop()
 
         # =========================
         # Retrieval Reasoning
@@ -54,7 +61,7 @@ if st.button("Run Vectorless RAG"):
 
         st.subheader("🧠 Retrieval Reasoning")
 
-        st.code(result["reasoning"])
+        st.code(result["reasoning"], wrap_lines=True)
 
         # =========================
         # Retrieved Nodes
@@ -67,7 +74,7 @@ if st.button("Run Vectorless RAG"):
             st.markdown(f"""
 ## ✅ {node['title']}
 
-**📄 Page:** {node['page']}
+**📄 Pages:** {node['page']}–{node['end_page']}
 
 {node['metadata']}
 """)

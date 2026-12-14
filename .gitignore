@@ -27,3 +27,4 @@ __pycache__/
 # Secrets and uploads
 .env
 data/
+generated_index/

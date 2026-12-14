@@ -1,5 +1,7 @@
-from langchain_openai import ChatOpenAI
-from langchain_core.messages import HumanMessage
+import hashlib
+import os
+
+from llm import MODEL, ask
 
 from utils import (
     load_pdf,
@@ -8,20 +10,22 @@ from utils import (
     load_json
 )
 
-from dotenv import load_dotenv
+INDEX_DIR = "generated_index"
 
-import os
+# Bump this when section extraction or the metadata prompt changes
+INDEX_VERSION = 3
 
-load_dotenv()
 
-INDEX_PATH = "generated_index/document_index.json"
+# One index per PDF content and model, so a renamed file reuses its index
+# and two different files never share one
+def index_path(pdf_path):
 
-llm = ChatOpenAI(
-    model=os.getenv("LLM_MODEL", "google/gemma-4-31b-it:free"),
-    api_key=os.getenv("OPENROUTER_API_KEY"),
-    base_url=os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1"),
-    temperature=0
-)
+    digest = hashlib.sha256(f"{INDEX_VERSION}:{MODEL}:".encode())
+
+    with open(pdf_path, "rb") as f:
+        digest.update(f.read())
+
+    return os.path.join(INDEX_DIR, digest.hexdigest()[:16] + ".json")
 
 
 # Generate metadata
@@ -34,52 +38,39 @@ def generate_metadata(section):
     1. Short Summary
     2. Main Topics
 
-    Keep response concise.
+    Keep response under 80 words.
 
     Section:
     {section}
     """
 
-    response = llm.invoke([
-        HumanMessage(content=prompt)
-    ])
-
-    return response.content
+    return ask(prompt)
 
 
 # Build vectorless index
 def build_index(pdf_path):
 
+    cache = index_path(pdf_path)
+
     # CACHE SYSTEM
-    if os.path.exists(INDEX_PATH):
+    if os.path.exists(cache):
 
-        return load_json(INDEX_PATH)
+        return load_json(cache)
 
-    pages = load_pdf(pdf_path)
+    sections = extract_sections(load_pdf(pdf_path))
 
-    sections = extract_sections(pages)
-
-    document_tree = []
-
-    for idx, section in enumerate(sections):
-
-        metadata = generate_metadata(
-            section["content"]
-        )
-
-        node = {
+    document_tree = [
+        {
             "node_id": idx,
             "title": section["title"],
             "page": section["page"],
+            "end_page": section["end_page"],
             "raw_content": section["content"],
-            "metadata": metadata
+            "metadata": generate_metadata(section["content"])
         }
+        for idx, section in enumerate(sections)
+    ]
 
-        document_tree.append(node)
-
-    save_json(
-        document_tree,
-        INDEX_PATH
-    )
+    save_json(document_tree, cache)
 
     return document_tree

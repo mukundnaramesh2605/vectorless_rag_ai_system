@@ -1,18 +1,24 @@
-from langchain_openai import ChatOpenAI
-from langchain_core.messages import HumanMessage
+import re
 
-from dotenv import load_dotenv
+from llm import ask
 
-import os
+TOP_K = 2
 
-load_dotenv()
 
-llm = ChatOpenAI(
-    model=os.getenv("LLM_MODEL", "google/gemma-4-31b-it:free"),
-    api_key=os.getenv("OPENROUTER_API_KEY"),
-    base_url=os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1"),
-    temperature=0
-)
+# Read node IDs in the order the model gave them. Tolerates markdown such as
+# "**Node ID:** 3", and never confuses node 1 with node 10.
+def parse_node_ids(reasoning, valid_ids):
+
+    found = re.findall(r"Node\s*ID\W*?(\d+)", reasoning, flags=re.IGNORECASE)
+
+    ids = []
+
+    for value in map(int, found):
+
+        if value in valid_ids and value not in ids:
+            ids.append(value)
+
+    return ids[:TOP_K]
 
 
 # Intelligent retrieval
@@ -41,30 +47,25 @@ def retrieve_relevant_nodes(query, document_tree):
 
     Analyze all nodes carefully.
 
-    Select the TOP 2 most relevant nodes.
+    Select the TOP {TOP_K} most relevant nodes.
 
     Explain WHY they are relevant.
 
+    If no node is relevant, reply with NONE and do not list any node.
+
     Return format:
 
-    Node ID: X
+    Node ID: <number>
     Reason: ...
 
     Metadata:
     {metadata_text}
     """
 
-    response = llm.invoke([
-        HumanMessage(content=prompt)
-    ])
+    reasoning = ask(prompt)
 
-    reasoning = response.content
+    nodes_by_id = {node["node_id"]: node for node in document_tree}
 
-    selected_nodes = []
-
-    for node in document_tree:
-
-        if f"Node ID: {node['node_id']}" in reasoning:
-            selected_nodes.append(node)
+    selected_nodes = [nodes_by_id[i] for i in parse_node_ids(reasoning, nodes_by_id)]
 
     return selected_nodes, reasoning
