@@ -22,10 +22,13 @@ def ask(prompt):
     # Created on first use, so a missing key gives a readable error in the app
     if _client is None:
 
-        api_key = "ollama" if LOCAL else os.getenv("OPENROUTER_API_KEY")
+        # LLM_API_KEY is for any other provider, such as Groq
+        api_key = "ollama" if LOCAL else (
+            os.getenv("LLM_API_KEY") or os.getenv("OPENROUTER_API_KEY")
+        )
 
         if not api_key:
-            raise RuntimeError("OPENROUTER_API_KEY is empty. Add it to the .env file.")
+            raise RuntimeError("No API key. Add LLM_API_KEY to the .env file.")
 
         _client = ChatOpenAI(
             model=MODEL,
@@ -33,7 +36,7 @@ def ask(prompt):
             base_url=BASE_URL,
             temperature=0,
             timeout=600 if LOCAL else 120,
-            max_retries=5
+            max_retries=8
         )
 
     content = _client.invoke([HumanMessage(content=prompt)]).content

@@ -59,18 +59,29 @@ def build_index(pdf_path):
 
     sections = extract_sections(load_pdf(pdf_path))
 
-    document_tree = [
-        {
+    # Finished sections are saved as we go, so a rate limit does not lose them
+    partial = cache + ".partial"
+    document_tree = load_json(partial) if os.path.exists(partial) else []
+
+    for idx, section in enumerate(sections):
+
+        if idx < len(document_tree):
+            continue
+
+        document_tree.append({
             "node_id": idx,
             "title": section["title"],
             "page": section["page"],
             "end_page": section["end_page"],
             "raw_content": section["content"],
             "metadata": generate_metadata(section["content"])
-        }
-        for idx, section in enumerate(sections)
-    ]
+        })
+
+        save_json(document_tree, partial)
 
     save_json(document_tree, cache)
+
+    if os.path.exists(partial):
+        os.remove(partial)
 
     return document_tree
