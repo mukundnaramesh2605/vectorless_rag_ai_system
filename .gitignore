@@ -23,3 +23,7 @@ TestResults.xml
 
 .venv/
 __pycache__/
+
+# Secrets and uploads
+.env
+data/
